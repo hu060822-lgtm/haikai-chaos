@@ -12,6 +12,11 @@ const VIEWS := {
 		"a_from_shelf": [Vector3(-72, 4.8, 10), Vector3(-52, 1.0, -6)],
 		"short_a": [Vector3(-30, 1.7, -12), Vector3(-60, 1.5, -10)],
 		"hall": [Vector3(0, 1.7, 26), Vector3(0, 3, 0)],
+		# C14 art pass.
+		"hall_high": [Vector3(-30, 6.2, 20), Vector3(10, 6, -10)],
+		"court": [Vector3(14, 1.7, 14), Vector3(-6, 2.5, -6)],
+		"tower": [Vector3(20, 1.7, 8), Vector3(8, 6, -4)],
+		"lane_east": [Vector3(20, 1.7, 47), Vector3(58, 2, 47)],
 	},
 	"dream": {
 		"plan": [Vector3(0, 190, 0.01), Vector3(0, 0, 0)],
@@ -20,6 +25,11 @@ const VIEWS := {
 		"site_a": [Vector3(-45, 2.2, 14), Vector3(-64, 1.0, -6)],
 		"short_a": [Vector3(-26, 1.7, -21), Vector3(-60, 1.5, -18)],
 		"house_door": [Vector3(-8, 1.7, 36), Vector3(-8, 1.5, 10)],
+		# C14 art pass.
+		"lane_east": [Vector3(18, 1.7, 45), Vector3(55, 2.2, 45)],
+		"a_lane": [Vector3(-45, 1.7, 46), Vector3(-45, 2.5, 18)],
+		"poolroom": [Vector3(-46, 1.7, -20), Vector3(-66, 1.5, 6)],
+		"side_room": [Vector3(-24, 1.7, 40), Vector3(-34, 1.5, 32)],
 	},
 	"yard": {
 		"plan": [Vector3(0, 220, 0.01), Vector3(0, 0, 0)],
