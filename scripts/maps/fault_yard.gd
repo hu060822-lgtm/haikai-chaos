@@ -58,6 +58,7 @@ func _ready() -> void:
 	_warehouses()
 	_office()
 	_lights()
+	YardArt.build(self)
 	if Settings.look == Faultprint.COUNTERFORM:
 		Counterform.vista(self, Vector3.ZERO, 200.0)
 	waypoints = layout.wander_points(5)
@@ -108,18 +109,19 @@ func _build() -> void:
 		var b := Geo.block(self, size, at, walls[n[0] % walls.size()], Vector3.ZERO, {"bevel": 0.12, "print": {"wear": 0.5}})
 		b.collision_layer = Geo.WORLD | Geo.RUNNABLE
 		b.add_to_group("runnable")
+		b.set_meta("art", "wall")
 		n[0] += 1)
-	Geo.slab(self, AREA.position, AREA.end, 0.0, 1.0, Counterform.CONCRETE_MID, {"print": {"slip": null, "wear": 0.6}})
+	Geo.slab(self, AREA.position, AREA.end, 0.0, 1.0, Counterform.CONCRETE_MID, {"print": {"slip": null, "wear": 0.6}}).set_meta("art", "ground")
 	for r in layout.rects("m"):
-		Geo.slab(self, r.position, r.end, 0.03, 0.1, Counterform.CONCRETE_DARK, {"print": {"slip": null, "wear": 0.7}, "bevel": 0.02})
+		Geo.slab(self, r.position, r.end, 0.03, 0.1, Counterform.CONCRETE_DARK, {"print": {"slip": null, "wear": 0.7}, "bevel": 0.02}).set_meta("art", "yard_floor")
 	for r in layout.rects("ab"):
-		Geo.slab(self, r.position, r.end, 0.03, 0.1, Counterform.BONE_CONCRETE, {"print": {"slip": null}, "bevel": 0.02})
+		Geo.slab(self, r.position, r.end, 0.03, 0.1, Counterform.BONE_CONCRETE, {"print": {"slip": null}, "bevel": 0.02}).set_meta("art", "site_floor")
 	for r in layout.rects("s"):
-		Geo.slab(self, r.position, r.end, 0.03, 0.1, Counterform.GREEN_GREY, {"print": {"slip": null}, "bevel": 0.02})
+		Geo.slab(self, r.position, r.end, 0.03, 0.1, Counterform.GREEN_GREY, {"print": {"slip": null}, "bevel": 0.02}).set_meta("art", "spawn_floor")
 	# Painted lane lines down the long routes: sulfur, information only.
 	for r in [Rect2(-56.2, 20, 0.4, 34), Rect2(52.8, 20, 0.4, 30), Rect2(-58, 51.8, 40, 0.4)]:
 		for q in [r, layout.turned(r)]:
-			Geo.slab(self, q.position, q.end, 0.06, 0.05, Counterform.SULFUR, {"print": {"slip": null, "pattern": 2}, "bevel": 0.01})
+			Geo.slab(self, q.position, q.end, 0.06, 0.05, Counterform.SULFUR, {"print": {"slip": null, "pattern": 2}, "bevel": 0.01}).set_meta("art", "lane_line")
 
 
 func _containers() -> void:
@@ -138,6 +140,8 @@ func _containers() -> void:
 ## One shipping container: ribbed sides, doors at one end, a stencil band.
 func _container(at: Vector3, yaw: float, color: Color) -> void:
 	var body := Geo.block(self, Vector3(6.0, 2.6, 2.4), at + Vector3(0, 1.3, 0), color, Vector3(0, yaw, 0), {"bevel": 0.05})
+	body.set_meta("art", "container")
+	body.set_meta("tint", color)
 	for k in 9:
 		for side in [-1.0, 1.0]:
 			var rib := MeshInstance3D.new()
@@ -156,16 +160,16 @@ func _container(at: Vector3, yaw: float, color: Color) -> void:
 ## The crane in the middle of the yard: a raised base to fight from (mantle up its sides or
 ## take the ramp), four legs, and a long boom overhead (scenery, no collision).
 func _crane() -> void:
-	Geo.block(self, Vector3(8, 2.2, 8), Vector3(0, 1.1, 0), Counterform.CONCRETE_DARK, Vector3.ZERO, {"bevel": 0.1})
+	Geo.block(self, Vector3(8, 2.2, 8), Vector3(0, 1.1, 0), Counterform.CONCRETE_DARK, Vector3.ZERO, {"bevel": 0.1}).set_meta("art", "crane_base")
 	Geo.ramp(self, Vector3(0, 0, 10.5), Vector3(0, 2.2, 4.0), 3.0, Counterform.GREEN_GREY)
 	Geo.ramp(self, Vector3(0, 0, -10.5), Vector3(0, 2.2, -4.0), 3.0, Counterform.GREEN_GREY)
 	for x in [-3.4, 3.4]:
 		for z in [-3.4, 3.4]:
-			Geo.block(self, Vector3(0.7, 18.0, 0.7), Vector3(x, 2.2 + 9.0, z), Counterform.OXIDE_ORANGE, Vector3.ZERO, {"bevel": 0.04})
-	Geo.block(self, Vector3(9.0, 1.4, 9.0), Vector3(0, 20.9, 0), Counterform.GRAPHITE, Vector3.ZERO, {"bevel": 0.06})
+			Geo.block(self, Vector3(0.7, 18.0, 0.7), Vector3(x, 2.2 + 9.0, z), Counterform.OXIDE_ORANGE, Vector3.ZERO, {"bevel": 0.04}).set_meta("art", "crane_leg")
+	Geo.block(self, Vector3(9.0, 1.4, 9.0), Vector3(0, 20.9, 0), Counterform.GRAPHITE, Vector3.ZERO, {"bevel": 0.06}).set_meta("art", "crane_top")
 	Geo.scenery(self, LowPoly.chamfer_box(Vector3(70.0, 1.6, 2.0), 0.1), LowPoly.at(Vector3(6, 22.4, 0), Vector3(0, 24, 0)),
-		Counterform.OXIDE_ORANGE)
-	Geo.scenery(self, LowPoly.chamfer_box(Vector3(0.15, 12.0, 0.15), 0.02), LowPoly.at(Vector3(30, 16.0, -12)), Counterform.GRAPHITE)
+		Counterform.OXIDE_ORANGE).set_meta("art", "boom")
+	Geo.scenery(self, LowPoly.chamfer_box(Vector3(0.15, 12.0, 0.15), 0.02), LowPoly.at(Vector3(30, 16.0, -12)), Counterform.GRAPHITE).set_meta("art", "cable")
 	Geo.scenery(self, LowPoly.chamfer_box(Vector3(6.0, 2.6, 2.4), 0.05), LowPoly.at(Vector3(30, 8.7, -12), Vector3(0, 30, 0)),
 		Counterform.OXIDE_RUST)
 
@@ -178,20 +182,20 @@ func _warehouses() -> void:
 		var roof := Rect2(-84, -20, 18, 40)
 		if flip:
 			roof = layout.turned(roof)
-		Geo.slab(self, roof.position, roof.end, ROOF + 0.5, 0.5, Counterform.GRAPHITE, {"bevel": 0.04})
+		Geo.slab(self, roof.position, roof.end, ROOF + 0.5, 0.5, Counterform.GRAPHITE, {"bevel": 0.04}).set_meta("art", "roof")
 		for z in [-12.0, 0.0, 12.0]:
-			Geo.block(self, Vector3(0.6, ROOF, 0.6), t.call(Vector3(-66.3, ROOF / 2.0, z)), Counterform.GRAPHITE)
+			Geo.block(self, Vector3(0.6, ROOF, 0.6), t.call(Vector3(-66.3, ROOF / 2.0, z)), Counterform.GRAPHITE).set_meta("art", "column")
 		# The gantry: a walkway 3.4 m up along the back wall, crates as steps.
 		var g := Rect2(-84, -18, 3, 36)
 		if flip:
 			g = layout.turned(g)
-		Geo.slab(self, g.position, g.end, 3.4, 0.3, Counterform.STEEL, {"bevel": 0.03})
+		Geo.slab(self, g.position, g.end, 3.4, 0.3, Counterform.STEEL, {"bevel": 0.03}).set_meta("art", "gantry")
 		for k in 3:
 			var h := 1.15 * (k + 1)
-			Geo.block(self, Vector3(1.6, h, 1.6), t.call(Vector3(-79.8 + k * 1.6, h / 2.0, 16.0)), Counterform.POLYMER_TAN, Vector3.ZERO, {"bevel": 0.05})
+			Geo.block(self, Vector3(1.6, h, 1.6), t.call(Vector3(-79.8 + k * 1.6, h / 2.0, 16.0)), Counterform.POLYMER_TAN, Vector3.ZERO, {"bevel": 0.05}).set_meta("art", "step")
 		# Crates on the floor and a forklift-sized block of pallets.
 		for p in [Vector3(-66, 0, -10), Vector3(-72, 0, 6), Vector3(-62, 0, 14), Vector3(-52, 0, -14)]:
-			Geo.block(self, Vector3(2.0, 1.6, 2.0), t.call(p) + Vector3(0, 0.8, 0), Counterform.POLYMER_TAN, Vector3(0, 12, 0), {"bevel": 0.05})
+			Geo.block(self, Vector3(2.0, 1.6, 2.0), t.call(p) + Vector3(0, 0.8, 0), Counterform.POLYMER_TAN, Vector3(0, 12, 0), {"bevel": 0.05}).set_meta("art", "crate")
 		# Roll-up door frames where the catwalk door and the lanes come in.
 		var label := Label3D.new()
 		label.text = "A" if not flip else "B"
@@ -212,9 +216,9 @@ func _office() -> void:
 		var r := Rect2(-42, 28, 14, 12)
 		if flip:
 			r = layout.turned(r)
-		Geo.slab(self, r.position, r.end, 4.2, 0.4, Counterform.CONCRETE_DARK, {"bevel": 0.03})
-		Geo.block(self, Vector3(4.0, 1.0, 1.6), t.call(Vector3(-36, 0.5, 34)), Counterform.GREEN_GREY, Vector3.ZERO, {"bevel": 0.04})
-		Geo.block(self, Vector3(1.2, 2.2, 1.2), t.call(Vector3(-40, 1.1, 30)), Counterform.STEEL, Vector3(0, 20, 0), {"bevel": 0.04})
+		Geo.slab(self, r.position, r.end, 4.2, 0.4, Counterform.CONCRETE_DARK, {"bevel": 0.03}).set_meta("art", "office_ceiling")
+		Geo.block(self, Vector3(4.0, 1.0, 1.6), t.call(Vector3(-36, 0.5, 34)), Counterform.GREEN_GREY, Vector3.ZERO, {"bevel": 0.04}).set_meta("art", "desk")
+		Geo.block(self, Vector3(1.2, 2.2, 1.2), t.call(Vector3(-40, 1.1, 30)), Counterform.STEEL, Vector3(0, 20, 0), {"bevel": 0.04}).set_meta("art", "cabinet")
 		var lamp := OmniLight3D.new()
 		lamp.position = t.call(Vector3(-35, 3.6, 34))
 		lamp.light_color = Color("#FFE9C2")
@@ -231,5 +235,5 @@ func _lights() -> void:
 		Faultprint.zone_light(self, Vector3(0, 5.0, z), Color("#3FC6C0"), 16.0)
 	# Floodlight masts at the yard's corners (scenery above the walls).
 	for p in [Vector3(-28, 0, -22), Vector3(28, 0, 22)]:
-		Geo.block(self, Vector3(0.5, 14.0, 0.5), p + Vector3(0, 7.0, 0), Counterform.GRAPHITE)
-		Geo.scenery(self, LowPoly.chamfer_box(Vector3(2.4, 1.0, 0.6), 0.05), LowPoly.at(p + Vector3(0, 14.2, 0)), Counterform.DUST_WHITE)
+		Geo.block(self, Vector3(0.5, 14.0, 0.5), p + Vector3(0, 7.0, 0), Counterform.GRAPHITE).set_meta("art", "mast")
+		Geo.scenery(self, LowPoly.chamfer_box(Vector3(2.4, 1.0, 0.6), 0.05), LowPoly.at(p + Vector3(0, 14.2, 0)), Counterform.DUST_WHITE).set_meta("art", "mast_head")

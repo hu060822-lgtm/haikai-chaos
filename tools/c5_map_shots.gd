@@ -31,6 +31,12 @@ const VIEWS := {
 		"a_gantry": [Vector3(-82.5, 5.2, -14), Vector3(-56, 1.0, 10)],
 		"office": [Vector3(-30, 1.7, 39), Vector3(-41, 1.5, 29)],
 		"tunnel": [Vector3(20, 1.7, 49), Vector3(54, 1.5, 49)],
+		# C14 art pass: the details up close.
+		"gate": [Vector3(0, 1.7, 46), Vector3(0, 5.0, 58)],
+		"container_doors": [Vector3(-7.5, 1.7, 10.2), Vector3(-11, 1.2, 12)],
+		"crane_up": [Vector3(9, 1.7, 12), Vector3(0, 14, 0)],
+		"warehouse_in": [Vector3(-68, 1.7, -17), Vector3(-80, 4.5, 8)],
+		"b_long": [Vector3(56, 1.7, -54), Vector3(56, 3.0, -10)],
 	},
 	"testament": {
 		"plan": [Vector3(0, 190, 0.01), Vector3(0, 0, 0)],

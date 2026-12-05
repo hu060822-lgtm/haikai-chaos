@@ -12,7 +12,7 @@ class_name Counterform
 ##   Counterform.vista(parent, ...)  # the surreal backdrop: floating mass, endless frames
 ##   Counterform.glazing(parent, w, h, pos, yaw)  # a framed window (dark interior, clear panes)
 ## Material classes: concrete, concrete_dark, paint, oxide, anodized, phosphate, bare, polymer,
-## rubber, lens, glass.
+## rubber, lens, glass; for map art also corrugated, asphalt, wood, grating.
 
 # --- Palette (art direction §4; starting values, maps may shift them) --------------------
 const BONE_CONCRETE := Color("#D0C7B8")   # 骨灰混凝土: the main surface
@@ -121,6 +121,41 @@ static func material(kind: String, color: Color, world_space := true, glow := Co
 			m.roughness = 0.04
 			m.metallic = 0.85
 			m.metallic_specular = 0.9
+		"corrugated":
+			# Profiled sheet cladding (C14 map art): ribs every 0.2 m in the normal map,
+			# faint rust runs and grime in the colour. Vertical ribs on any wall face.
+			m.albedo_texture = _sheet_albedo()
+			m.normal_enabled = true
+			m.normal_texture = _sheet_normal()
+			m.normal_scale = 1.0
+			m.roughness = 0.62
+			m.metallic = 0.2
+			m.uv1_scale = Vector3.ONE / 2.4
+		"asphalt":
+			# Yard paving: dark, fine aggregate, worn patches. Never shiny.
+			m.albedo_texture = _asphalt()
+			m.normal_enabled = true
+			m.normal_texture = _fine_normal()
+			m.normal_scale = 0.5
+			m.roughness = 0.95
+			m.uv1_scale = Vector3.ONE / 4.0
+		"wood":
+			# Rough-sawn timber: crates, pallets, the yard's sleepers. Grain along x.
+			m.albedo_texture = _wood()
+			m.normal_enabled = true
+			m.normal_texture = _fine_normal()
+			m.normal_scale = 0.4
+			m.roughness = 0.88
+			m.uv1_scale = Vector3.ONE / 1.5
+		"grating":
+			# Open steel floor grating, read from its normal map (it stays solid).
+			m.albedo_texture = _grating()
+			m.normal_enabled = true
+			m.normal_texture = _grating_normal()
+			m.normal_scale = 1.2
+			m.roughness = 0.6
+			m.metallic = 0.6
+			m.uv1_scale = Vector3.ONE / 0.6
 		"glass":
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.albedo_color = Color(color, 0.28)
@@ -220,7 +255,7 @@ const GUN_PALETTE := [
 
 ## Generated textures are kept in user:// after the first run, so later loads skip the
 ## 1-2 s of noise work. Bump TEX_VERSION whenever a generator changes.
-const TEX_VERSION := 1
+const TEX_VERSION := 2
 
 
 static func _disk_path(key: String) -> String:
@@ -427,6 +462,165 @@ static func _brushed() -> ImageTexture:
 	_to_disk("br", img)
 	var t := ImageTexture.create_from_image(img)
 	_tex["br"] = t
+	return t
+
+
+## Profiled sheet: one tile is 2.4 m, twelve ribs, a lap seam at the top.
+static func _sheet_height() -> Image:
+	if _tex.has("shh"):
+		return _tex["shh"]
+	var size := 256
+	var img := Image.create(size, size, false, Image.FORMAT_L8)
+	for y in size:
+		for x in size:
+			var u := float(x) / size * 12.0
+			var f := fposmod(u, 1.0)
+			# A trapezoid rib: flat crown, sloped sides, flat pan.
+			var h := clampf(1.0 - absf(f - 0.5) * 4.0 + 0.6, 0.0, 1.0)
+			if y < 3:
+				h *= 0.6
+			img.set_pixel(x, y, Color(h * 0.8 + 0.1, 0, 0))
+	_tex["shh"] = img
+	return img
+
+
+static func _sheet_albedo() -> ImageTexture:
+	if _tex.has("sha"):
+		return _tex["sha"]
+	var disk := _from_disk("sha")
+	if disk != null:
+		return disk
+	var size := 256
+	var runs := _noise(71, 0.03, 3).get_seamless_image(size, size)
+	var grime := _noise(72, 0.012, 4).get_seamless_image(size, size)
+	var h := _sheet_height()
+	var img := Image.create(size, size, true, Image.FORMAT_RGB8)
+	for y in size:
+		for x in size:
+			# Rust runs hang down from the lap seam: stretched noise, strongest at the top.
+			var r := smoothstep(0.62, 0.9, runs.get_pixel(x, (y / 8) % size).r) * (1.0 - float(y) / size * 0.7)
+			var g := smoothstep(0.5, 0.95, grime.get_pixel(x, y).r) * 0.07
+			var v := 0.94 + (h.get_pixel(x, y).r - 0.5) * 0.1 - g
+			var c := Color(v, v * 0.99, v * 0.97).lerp(Color(0.78, 0.6, 0.48), r * 0.35)
+			img.set_pixel(x, y, c.clamp())
+	img.generate_mipmaps()
+	_to_disk("sha", img)
+	var t := ImageTexture.create_from_image(img)
+	_tex["sha"] = t
+	return t
+
+
+static func _sheet_normal() -> ImageTexture:
+	if _tex.has("shn"):
+		return _tex["shn"]
+	var disk := _from_disk("shn")
+	if disk != null:
+		return disk
+	var img := _sheet_height().duplicate() as Image
+	img.convert(Image.FORMAT_RGBA8)
+	img.bump_map_to_normal_map(3.0)
+	img.generate_mipmaps()
+	_to_disk("shn", img)
+	var t := ImageTexture.create_from_image(img)
+	_tex["shn"] = t
+	return t
+
+
+static func _asphalt() -> ImageTexture:
+	if _tex.has("as"):
+		return _tex["as"]
+	var disk := _from_disk("as")
+	if disk != null:
+		return disk
+	var size := 512
+	var grit := _noise(81, 0.45, 2).get_seamless_image(size, size)
+	var patch := _noise(82, 0.008, 4).get_seamless_image(size, size)
+	var img := Image.create(size, size, true, Image.FORMAT_RGB8)
+	for y in size:
+		for x in size:
+			var v := 0.92 + (grit.get_pixel(x, y).r - 0.5) * 0.22
+			# Worn, paler patches and darker repairs.
+			var p := patch.get_pixel(x, y).r
+			v += smoothstep(0.6, 0.85, p) * 0.12 - smoothstep(0.35, 0.15, p) * 0.1
+			img.set_pixel(x, y, Color(v, v * 0.99, v * 0.97).clamp())
+	img.generate_mipmaps()
+	_to_disk("as", img)
+	var t := ImageTexture.create_from_image(img)
+	_tex["as"] = t
+	return t
+
+
+static func _wood() -> ImageTexture:
+	if _tex.has("wd"):
+		return _tex["wd"]
+	var disk := _from_disk("wd")
+	if disk != null:
+		return disk
+	var size := 256
+	var n := _noise(91, 0.05, 3).get_seamless_image(size, size)
+	var img := Image.create(size, size, true, Image.FORMAT_RGB8)
+	for y in size:
+		for x in size:
+			# Grain: the noise stretched along x, boards every 0.25 tile.
+			var g := n.get_pixel((x / 6) % size, y).r
+			var v := 0.86 + sin(g * 40.0) * 0.06 + (g - 0.5) * 0.15
+			if y % 64 < 2:
+				v *= 0.6
+			img.set_pixel(x, y, Color(v, v * 0.97, v * 0.93).clamp())
+	img.generate_mipmaps()
+	_to_disk("wd", img)
+	var t := ImageTexture.create_from_image(img)
+	_tex["wd"] = t
+	return t
+
+
+static func _grating_height() -> Image:
+	if _tex.has("grh"):
+		return _tex["grh"]
+	var size := 128
+	var img := Image.create(size, size, false, Image.FORMAT_L8)
+	for y in size:
+		for x in size:
+			# Bearing bars every 1/8 tile one way, cross rods every 1/4 the other.
+			var bar := x % 16 < 3
+			var rod := y % 32 < 3
+			img.set_pixel(x, y, Color(0.9 if bar else (0.75 if rod else 0.1), 0, 0))
+	_tex["grh"] = img
+	return img
+
+
+static func _grating() -> ImageTexture:
+	if _tex.has("gra"):
+		return _tex["gra"]
+	var disk := _from_disk("gra")
+	if disk != null:
+		return disk
+	var h := _grating_height()
+	var img := Image.create(h.get_width(), h.get_height(), true, Image.FORMAT_RGB8)
+	for y in h.get_height():
+		for x in h.get_width():
+			var v := 0.25 + h.get_pixel(x, y).r * 0.8
+			img.set_pixel(x, y, Color(v, v, v * 0.98).clamp())
+	img.generate_mipmaps()
+	_to_disk("gra", img)
+	var t := ImageTexture.create_from_image(img)
+	_tex["gra"] = t
+	return t
+
+
+static func _grating_normal() -> ImageTexture:
+	if _tex.has("grn"):
+		return _tex["grn"]
+	var disk := _from_disk("grn")
+	if disk != null:
+		return disk
+	var img := _grating_height().duplicate() as Image
+	img.convert(Image.FORMAT_RGBA8)
+	img.bump_map_to_normal_map(4.0)
+	img.generate_mipmaps()
+	_to_disk("grn", img)
+	var t := ImageTexture.create_from_image(img)
+	_tex["grn"] = t
 	return t
 
 
