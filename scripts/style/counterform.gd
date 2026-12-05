@@ -12,7 +12,7 @@ class_name Counterform
 ##   Counterform.vista(parent, ...)  # the surreal backdrop: floating mass, endless frames
 ##   Counterform.glazing(parent, w, h, pos, yaw)  # a framed window (dark interior, clear panes)
 ## Material classes: concrete, concrete_dark, paint, oxide, anodized, phosphate, bare, polymer,
-## rubber, lens, glass; for map art also corrugated, asphalt, wood, grating.
+## rubber, lens, glass; for map art also panel, corrugated, asphalt, wood, grating.
 
 # --- Palette (art direction §4; starting values, maps may shift them) --------------------
 const BONE_CONCRETE := Color("#D0C7B8")   # 骨灰混凝土: the main surface
@@ -121,6 +121,14 @@ static func material(kind: String, color: Color, world_space := true, glow := Co
 			m.roughness = 0.04
 			m.metallic = 0.85
 			m.metallic_specular = 0.9
+		"panel":
+			# Factory-finished panels and epoxy floor paint (C14): clean, even, semi-matte.
+			m.normal_enabled = true
+			m.normal_texture = _fine_normal()
+			m.normal_scale = 0.12
+			m.roughness = 0.72
+			m.metallic = 0.0
+			m.uv1_scale = Vector3.ONE / 2.0
 		"corrugated":
 			# Profiled sheet cladding (C14 map art): ribs every 0.2 m in the normal map,
 			# faint rust runs and grime in the colour. Vertical ribs on any wall face.
