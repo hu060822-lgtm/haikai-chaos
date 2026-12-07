@@ -93,6 +93,7 @@ func _ready() -> void:
 	_middle_cover()
 	_dream_sky()
 	_movement()
+	DreamArt.build(self)
 	bot_spawns = [Vector3(-14, 0.1, 12), Vector3(14, 0.1, -12), Vector3(0, -1.5, 0), Vector3(-28, 0.1, 0), Vector3(22, 0.1, 10)]
 	waypoints = layout.wander_points(5)
 
@@ -163,6 +164,17 @@ static func mat(kind: String, color: Color, color_b := Color.WHITE, scale := 1.0
 				var band := (x / 32) % 2 == 0
 				return (color if band else color_b) if x % 32 > 1 else color.darkened(0.08))
 			m.uv1_scale = Vector3.ONE / 1.2
+		"damask":
+			# C14 back-room wallpaper: a faded diamond-and-dot repeat, low contrast, the
+			# second colour only in the motif.
+			m.albedo_texture = _image("damask" + color.to_html() + color_b.to_html(), 128, func(x: int, y: int) -> Color:
+				var u := absf(float(x % 64) - 32.0) / 32.0
+				var v := absf(float(y % 96) - 48.0) / 48.0
+				var d := u + v
+				var motif := absf(d - 0.62) < 0.05 or (u * u + v * v) < 0.03
+				var c := color_b if motif else color
+				return c.darkened(0.035 * _hash(x / 3, y / 3)))
+			m.uv1_scale = Vector3.ONE / 0.9
 		"clouds":
 			# Cloud wallpaper: white puffs on blue.
 			m.albedo_texture = _image("clouds" + color.to_html(), 128, func(x: int, y: int) -> Color:
@@ -520,18 +532,19 @@ func _wings() -> void:
 	PhysProp.scatter(self, layout, 36, [BABY_PINK, MINT, LILAC, BUTTER, SKY_BLUE, TOY_RED])  # C7: loose things
 	layout.build_walls(self, OUTER_H, func(size: Vector3, at: Vector3) -> void:
 		var near_site := absf(at.x) > 40.0 and absf(at.z) < 28.0
-		box(size, at, tile_wall if near_site else backrooms, 0.0, true)
+		var w := box(size, at, tile_wall if near_site else backrooms, 0.0, true)
+		w.set_meta("art", "pool_wall" if near_site else "wall")
 		n[0] += 1)
 	# Floors: a base under everything (and the pool's hole cut out of it by the house's own
 	# floors sitting on top), then each area's own.
-	floor_at(AREA.position, Vector2(AREA.end.x, -HALF.y - 1.0), -0.02, mat("carpet", Color("#CDBB86")))
-	floor_at(Vector2(AREA.position.x, HALF.y + 1.0), AREA.end, -0.02, mat("carpet", Color("#CDBB86")))
-	floor_at(Vector2(AREA.position.x, -HALF.y - 1.0), Vector2(-HALF.x - 1.0, HALF.y + 1.0), -0.02, mat("carpet", Color("#CDBB86")))
-	floor_at(Vector2(HALF.x + 1.0, -HALF.y - 1.0), Vector2(AREA.end.x, HALF.y + 1.0), -0.02, mat("carpet", Color("#CDBB86")))
+	floor_at(AREA.position, Vector2(AREA.end.x, -HALF.y - 1.0), -0.02, mat("carpet", Color("#CDBB86"))).set_meta("art", "wing_floor")
+	floor_at(Vector2(AREA.position.x, HALF.y + 1.0), AREA.end, -0.02, mat("carpet", Color("#CDBB86"))).set_meta("art", "wing_floor")
+	floor_at(Vector2(AREA.position.x, -HALF.y - 1.0), Vector2(-HALF.x - 1.0, HALF.y + 1.0), -0.02, mat("carpet", Color("#CDBB86"))).set_meta("art", "wing_floor")
+	floor_at(Vector2(HALF.x + 1.0, -HALF.y - 1.0), Vector2(AREA.end.x, HALF.y + 1.0), -0.02, mat("carpet", Color("#CDBB86"))).set_meta("art", "wing_floor")
 	for r in layout.rects("ab"):
-		floor_at(r.position, r.end, 0.02, mat("tile", TILE_AQUA), 0.1)
+		floor_at(r.position, r.end, 0.02, mat("tile", TILE_AQUA), 0.1).set_meta("art", "pool_floor")
 	for r in layout.rects("s"):
-		floor_at(r.position, r.end, 0.02, mat("checker", CREAM, Color("#BFD9F0"), 1.0), 0.1)
+		floor_at(r.position, r.end, 0.02, mat("checker", CREAM, Color("#BFD9F0"), 1.0), 0.1).set_meta("art", "spawn_floor")
 	# The ring under the house's walls (C8): the house's floor stops at HALF and the dream's
 	# starts a metre further out, so anything cut through the walls (doors, panels,
 	# passages) used to open onto a metre-wide hole.
@@ -547,7 +560,7 @@ func _wings() -> void:
 			floor_at(r.position, r.end, 0.0, mat("carpet", CARPET))
 	for c in POOLROOM_PILLARS:
 		for p in [Vector3(c.x, 0, c.y), Layout.turn(Vector3(c.x, 0, c.y))]:
-			box(Vector3(2.0, OUTER_H, 2.0), p + Vector3(0, OUTER_H / 2.0, 0), tile_wall)
+			box(Vector3(2.0, OUTER_H, 2.0), p + Vector3(0, OUTER_H / 2.0, 0), tile_wall).set_meta("art", "pillar")
 	# Poolrooms: a shallow step down, a lifeguard chair to hold from, a ladder of light.
 	for flip in [false, true]:
 		var chair := Vector3(-70, 0, 4) if not flip else Layout.turn(Vector3(-70, 0, 4))
@@ -561,7 +574,7 @@ func _wings() -> void:
 	# Corridor cover: laundry baskets, a vending machine that hums, a lost armchair.
 	for p in [Vector3(-45, 0, 30), Vector3(-30, 0, 45), Vector3(36, 0, 45), Vector3(55, 0, 30), Vector3(-28, 0, 36)]:
 		for q in [p, Layout.turn(p)]:
-			box(Vector3(1.8, 1.3, 1.8), q + Vector3(0, 0.65, 0), mat("paint", PEACH if int(absf(q.x)) % 2 == 0 else LILAC), 25.0)
+			box(Vector3(1.8, 1.3, 1.8), q + Vector3(0, 0.65, 0), mat("paint", PEACH if int(absf(q.x)) % 2 == 0 else LILAC), 25.0).set_meta("art", "basket")
 	var hum := Color("#FFF6C8")
 	for p in [Vector3(-45, 5.5, 44), Vector3(36, 5.5, 45), Vector3(0, 5.5, 44), Vector3(-60, 6.0, 0)]:
 		for q in [p, Layout.turn(p)]:
