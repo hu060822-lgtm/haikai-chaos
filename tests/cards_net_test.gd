@@ -72,7 +72,7 @@ func _host() -> void:
 	m.net.set_config("mode", "cards")
 	m.net.set_config("team_size", 1)
 	m.net.set_config("bots", false)
-	m.net.set_config("rounds", 3)
+	m.net.set_config("score", 500)
 	await _wait(0.5)
 	m.net.start_match()
 	var started := await _until(func() -> bool: return team_match() != null and team_match().running, 15.0)
@@ -81,7 +81,7 @@ func _host() -> void:
 		return
 	m = main()
 	var tm := team_match()
-	var rules := tm.rules as CardRules
+	var rules := tm.card_rules
 	var me := m.player
 	me.health = 1.0e9
 	await _until(func() -> bool: return rules.picking(), 4.0)
@@ -100,8 +100,6 @@ func _host() -> void:
 	var avatar: Avatar = tm.entities.get(cid)
 	var shown := await _until(func() -> bool: return (avatar.build.get("cards", []) as Array) == rules.cards_of(cid), 5.0)
 	check(shown, "the client's gun carries its card on the host")
-	rules.phase_left = 0.05
-	await _until(func() -> bool: return rules.phase == "fight", 3.0)
 	await _wait(0.5)
 	var their_card := str(rules.cards_of(cid)[0]) if not rules.cards_of(cid).is_empty() else ""
 	tm.send_hit(cid, {"attacker": me, "attacker_name": me.display_name, "team": me.team, "damage": 500.0, "zone": "body",
@@ -128,7 +126,7 @@ func _client() -> void:
 		return
 	m = main()
 	var tm := team_match()
-	var rules := tm.rules as CardRules
+	var rules := tm.card_rules
 	var up := await _until(func() -> bool: return rules.picking(), 8.0)
 	check(up and rules.my_offer.size() == Augments.OFFER, "our hand arrived (%s)" % str(rules.my_offer))
 	if not up:

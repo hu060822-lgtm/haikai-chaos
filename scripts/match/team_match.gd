@@ -74,6 +74,8 @@ var _bot_seed := 17
 var _dmg_log := {}        # victim id -> {attacker id: damage}, on the victim's owner, cleared on death
 ## 預算戰 (config.mode "rounds"), else null.
 var rules: RoundRules
+## 超規卡 (config.mode "cards", C15: on this deathmatch), else null.
+var card_rules: CardRules
 ## The host's hit referee (lag compensation lives here).
 var judge := HitJudge.new()
 ## peer -> round trip to the host in ms (from the host's pings; everyone gets the table).
@@ -97,10 +99,14 @@ func _ready() -> void:
 	player.display_name = str(NetSession.roster.get(net.my_id(), {}).get("name", NetSession.my_name))
 	time_left = float(NetSession.config.get("minutes", 8)) * 60.0
 	var mode := str(NetSession.config.get("mode", "patch"))
-	if mode == "rounds" or mode == "bomb" or mode == "cards":
-		rules = BombRules.new() if mode == "bomb" else (CardRules.new() if mode == "cards" else RoundRules.new())
+	if mode == "rounds" or mode == "bomb":
+		rules = BombRules.new() if mode == "bomb" else RoundRules.new()
 		rules.tm = self
 		add_child(rules)
+	elif mode == "cards":
+		card_rules = CardRules.new()
+		card_rules.tm = self
+		add_child(card_rules)
 	record = MatchLog.new(mode, str(NetSession.config.get("map", "")), net.is_host())
 	Deploy.net = self
 	Deploy.viewer_team = player.team
@@ -230,8 +236,13 @@ func _go(bot_list: Array, seconds: float) -> void:
 	if rules != null:
 		rules.start()
 		return
-	main.hud.show_hint("改版死鬥開始：%s。同一把槍越殺越不值錢，換零件就是新版本" % NetSession.TEAM_NAMES[player.team], 5.0)
+	if card_rules != null:
+		main.hud.show_hint("超規卡死鬥：%s。先挑一張卡；每次陣亡再挑一張，擊殺會奪走對手的卡" % NetSession.TEAM_NAMES[player.team], 6.0)
+	else:
+		main.hud.show_hint("改版死鬥開始：%s。同一把槍越殺越不值錢，換零件就是新版本" % NetSession.TEAM_NAMES[player.team], 5.0)
 	_announce_spawn()
+	if card_rules != null:
+		card_rules.begin()
 
 
 func _announce_spawn() -> void:
@@ -564,6 +575,8 @@ func _died(victim_id: String, wire: Dictionary) -> void:
 			rules.on_death(victim_id, wire)
 		else:
 			_score_kill(victim_id, wire)
+			if card_rules != null:
+				card_rules.on_death(victim_id, wire)
 
 
 func _stat(id: String, key: String, amount: int) -> void:
@@ -649,6 +662,9 @@ func score_kill(killer_id: String, killer_team: int, victim_id: String, version:
 	if meta_version != 0 and int(versions.get(victim_id, 0)) == meta_version:
 		pts += META_BONUS
 		notes.append("擊破版本答案 +%d" % META_BONUS)
+	if card_rules != null and card_rules.kill_bonus(killer_id) > 0:
+		pts += card_rules.kill_bonus(killer_id)
+		notes.append("賞金 +%d" % card_rules.kill_bonus(killer_id))
 	_version_kills[version] = int(_version_kills.get(version, 0)) + 1
 	scores[killer_team] += pts
 	return [pts, "　".join(notes)]

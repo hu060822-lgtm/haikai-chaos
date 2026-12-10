@@ -16,6 +16,7 @@ var _clock: Label
 var _reroll_btn: Button
 var _held: Label
 var _hand: Array = []
+var _shade: ColorRect
 
 
 func _init() -> void:
@@ -26,6 +27,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	var shade := ColorRect.new()
+	_shade = shade
 	shade.color = Color(Counterform.GRAPHITE_DEEP, 0.62)
 	shade.set_anchors_preset(PRESET_FULL_RECT)
 	shade.mouse_filter = MOUSE_FILTER_IGNORE
@@ -81,6 +83,12 @@ func show_offer(hand: Array, rerolls_left: int, held: Array, seconds: float) -> 
 	_held.text = ("手上 %d 張　" % held.size()) + "　".join(bits) + "　（同類 3 張觸發共鳴）"
 	set_time(seconds)
 	visible = true
+
+
+## Darker over the death screen (C15: the deathmatch deals a hand while you wait).
+func set_dim(alpha: float) -> void:
+	if _shade != null:
+		_shade.color.a = alpha
 
 
 func set_time(seconds: float) -> void:

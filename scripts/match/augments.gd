@@ -1,6 +1,6 @@
 class_name Augments
 extends RefCounted
-## 超規卡 OVERRULE (C11): the cards of the card mode (CardRules). A card breaks one rule of
+## 超規卡 OVERRULE (C11): the cards of the card mode (CardRules, on the deathmatch since C15). A card breaks one rule of
 ## the game for whoever holds it, for the rest of the match. Three kinds:
 ##
 ##   gun    槍卡    changes how the gun's rounds behave (bounce, pierce, chain, burn...)
@@ -17,7 +17,7 @@ extends RefCounted
 
 const MAX_CARDS := 10
 const OFFER := 3
-## The team that lost the round before picks from one card more.
+## The team behind on score picks from one card more.
 const OFFER_BEHIND := 4
 const RESONANCE_AT := 3
 
@@ -235,10 +235,10 @@ const CARDS := {
 	"insured": {"name": "保險箱", "kind": "rule", "desc": "你的卡不會被奪走，也不會被怨靈燒掉"},
 	"grudge": {"name": "怨靈", "kind": "rule", "desc": "殺掉你的人，會被燒掉一張隨機卡"},
 	"gambler": {"name": "賭桌", "kind": "rule", "desc": "選下去的瞬間，變成兩張隨機卡"},
-	"collector": {"name": "收藏家", "kind": "rule", "desc": "之後每回合多看一張卡，重抽次數 +1"},
+	"collector": {"name": "收藏家", "kind": "rule", "desc": "之後每次選卡多看一張，重抽次數 +1"},
 	"chameleon": {"name": "百變", "kind": "rule", "desc": "算共鳴時，每一類都多算一張"},
-	"bounty_hunter": {"name": "賞金獵人", "kind": "rule", "desc": "每次擊殺多拿 $300"},
-	"loan_shark": {"name": "高利貸", "kind": "rule", "desc": "立刻拿 $2500，之後每回合開始扣 $400"},
+	"bounty_hunter": {"name": "賞金獵人", "kind": "rule", "desc": "每次擊殺隊伍多拿 1 分"},
+	"loan_shark": {"name": "高利貸", "kind": "rule", "desc": "立刻多拿兩張隨機卡，之後每死一次被收走一張"},
 	"mirror": {"name": "鏡像", "kind": "rule", "desc": "立刻複製一張敵人身上、你沒有的卡"},
 }
 
