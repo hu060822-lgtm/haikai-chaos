@@ -94,6 +94,7 @@ func _ready() -> void:
 		var t := RangeTarget.new()
 		add_child(t)
 		t.global_transform = xf
+	GunAudio.warm()
 	player = Player.new()
 	add_child(player)
 	player.camera.cull_mask &= ~KillCam.GHOST_LAYER
@@ -484,7 +485,7 @@ func _on_hit_confirmed(info: Dictionary, killed: bool) -> void:
 	hud.hit_marker(head, killed, info)
 	# C7: every hit is felt: a punch of the view, a thud under the tick, pitched by damage.
 	var dmg := float(info.get("damage", 10.0))
-	Sfx.ui(get_tree(), "kill" if killed else ("head" if head else "hit"), -6.0, randf_range(0.95, 1.08))
+	GunAudio.confirm(get_tree(), "kill" if killed else ("head" if head else "hit"), -4.0 if killed or head else -7.0, randf_range(0.97, 1.04))
 	Sfx.ui(get_tree(), "thud", -4.0 if killed else -9.0, clampf(1.25 - dmg / 120.0, 0.7, 1.2))
 	if info.get("target") != player:
 		player.hit_punch(head)
@@ -509,6 +510,7 @@ func _on_player_damaged(info: Dictionary) -> void:
 		hud.show_hint("遭到攻擊：工作台關上了（改好的部分已經裝上）", 3.0)
 	if info.get("attacker") != player:
 		hud.damage_from(-(info.dir as Vector3))
+		GunAudio.confirm(get_tree(), "hurt", -5.0, randf_range(0.9, 1.1))
 
 
 func _tags(info: Dictionary) -> Array:

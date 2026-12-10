@@ -99,6 +99,8 @@ var _pitch := 0.0
 var _recoil_pitch := 0.0
 var _recoil_yaw := 0.0
 var _recoil_hold := 0.0
+## Shots in the current spray (C16, RecoilPattern).
+var _spray := 0
 var _cam := CameraFx.new()
 var _coyote := 0.0
 var _buffer := 0.0
@@ -1539,14 +1541,20 @@ func _shoot() -> void:
 				hit_confirmed.emit({"zone": r.get("zone", "body"), "damage": dmg, "target": r.target, "at": r.to}, r.get("kill", false))
 		elif r.to.distance_to(r.from) < float(weapon.stats.range) * 1.39:
 			PrintFx.impact(world, r.to, r.normal, weapon.klass, false)
-	# Recoil: a kick up and a wobble sideways, recovered over time (the gun's ergonomics).
+	# Recoil (C16): every gun has its own spray pattern (RecoilPattern), the same every
+	# time, so it can be learned and pulled against; recovered over time (ergonomics).
+	_spray = _spray + 1 if _recoil_hold > -RecoilPattern.RESET else 1
 	var kick := float(weapon.stats.recoil) * 0.36 * lerpf(1.0, 0.75, _aim)
 	if weapon.stats.effects.get("bipod", false) and _aim > 0.5 and flat_speed() < 0.5:
 		kick *= 0.35
-	_recoil_pitch += deg_to_rad(kick)
-	_recoil_yaw += deg_to_rad(randf_range(-1.0, 1.0) * float(weapon.stats.recoil_h) * 0.3)
+	var step := RecoilPattern.step(weapon.build, _spray)
+	_recoil_pitch += deg_to_rad(kick * step.x)
+	_recoil_yaw += deg_to_rad(float(weapon.stats.recoil_h) * 0.3 * step.y * lerpf(1.0, 0.8, _aim))
 	_recoil_hold = 0.08
+	_cam.fire(clampf(float(weapon.stats.recoil) / 4.0, 0.3, 2.0) * lerpf(1.0, 0.5, _aim))
 	Sfx.shot(self, weapon.klass, weapon.stats.get("suppressed", false))
+	if weapon.klass != "odd":
+		GunAudio.casing(self)
 	combat_left = maxf(combat_left, COMBAT_FIRE)
 	shot_traced.emit(muzzle, tos)
 	fired.emit()

@@ -382,6 +382,8 @@ func reload(seconds: float, empty := false) -> void:
 	_cycle = 0.0
 	_plan = ReloadPlan.for_gun(_gun, seconds, empty) if _gun != null else null
 	_last_t = 0.0
+	if seconds > 0.0 and is_inside_tree():
+		GunAudio.handle(get_tree(), "mag_out")
 
 
 ## A knock in view space (metres per second of push).
@@ -454,6 +456,10 @@ func update_pose(delta: float, p: Dictionary) -> void:
 		rot += _animate_reload(t, delta)
 	elif _support != null and (_support.position != _support_pos or (_right != null and _right.position != _right_pos)):
 		_rest_reload()
+		# C16: an empty gun is racked at the end of its reload.
+		if _reload_empty and is_inside_tree():
+			_reload_empty = false
+			GunAudio.handle(get_tree(), "rack")
 	if _cycle > 0.0 and _reload <= 0.0:
 		var c := ReloadPlan.cycle_pose(ReloadPlan.action(_gun), 1.0 - _cycle / _cycle_total, _gun.get_meta("slots", {}))
 		if _right != null:
@@ -505,6 +511,8 @@ func _animate_reload(t: float, delta: float) -> Vector3:
 		_round_prop.visible = prop != ""
 	if _plan.seats_between(_last_t, t) > 0:
 		_seat = 1.0 if _plan.kind in ["mag", "belt", "cell", "coil"] else 0.35
+		if delta > 0.0 and is_inside_tree():
+			GunAudio.handle(get_tree(), "mag_in")
 	_last_t = t
 	var hum: float = s.hum
 	var buzz := Vector3(sin(t * 190.0), cos(t * 230.0), 0.0) * 0.012 * hum if delta > 0.0 else Vector3.ZERO

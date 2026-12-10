@@ -93,6 +93,8 @@ static func tracer(world: Node, from: Vector3, to: Vector3, klass: String) -> vo
 	var length := from.distance_to(to)
 	if length < 0.5:
 		return
+	# C16: a round past our head is heard.
+	GunAudio.near_miss(world, from, to)
 	var width := 0.012 if klass == "precise" else 0.02
 	var life := 0.07 if klass == "precise" else 0.045
 	var seg := minf(length, 6.0 if klass != "precise" else 40.0)
@@ -139,15 +141,8 @@ static func impact(world: Node, pos: Vector3, normal: Vector3, klass: String, on
 		root.add_child(ring)
 		var t2 := ring.create_tween()
 		t2.tween_property(ring, "scale", Vector3.ONE * 2.2, 0.14)
-	# A carbon dot left on walls (fades after a while), a print "mark" of the hit.
-	if not on_body:
-		var dot := MeshInstance3D.new()
-		dot.mesh = _star_mesh(8, 0.045, 0.03)
-		dot.material_override = Faultprint.flat(INK)
-		dot.position.z = -0.004
-		world.add_child(dot)
-		dot.global_transform = root.global_transform
-		_expire(dot, 6.0)
+	# C16: dust, chips, sparks and a hole that stays (ImpactFx).
+	ImpactFx.hit(world, pos, normal, klass, on_body)
 	_expire(root, 0.15)
 
 
