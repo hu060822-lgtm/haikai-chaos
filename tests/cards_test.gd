@@ -1,9 +1,11 @@
 extends SceneTree
 ## 超規卡 (C11): the cards on their own (every card on every frame, cleaning, the
 ## resonances, the trade resonance halving prices, the card-only effects), then a real
-## match: a host alone with bots in card mode. The pick at the build, a reroll, bots
-## picking, cards kept through a purchase, a kill stealing a card (and the feed line),
-## the random pick when time runs out, and the cards surviving a death.
+## match: a host alone with bots in card mode, which since C15 is the deathmatch (no
+## rounds, no money). The opening pick, a reroll, bots picking, cards kept through a new
+## gun from the bench, a kill stealing a card (and the feed line), a death dealing a new
+## hand that holds the respawn, the random pick when time runs out, watching the living
+## while dead, and the 規則卡 reworked for the deathmatch.
 ##   godot --headless --path . --script res://tests/cards_test.gd -- [port]
 
 var failures := 0
@@ -137,7 +139,7 @@ func _match() -> void:
 		m.net.set_config("map", _map_arg())
 	m.net.set_config("team_size", 2)
 	m.net.set_config("mode", "cards")
-	m.net.set_config("rounds", 3)
+	m.net.set_config("score", 500)
 	m.net.start_match()
 	var started := await _until(func() -> bool: return main() != m and main().team_match != null and main().team_match.running, 15.0)
 	check(started, "the match started")
@@ -145,44 +147,46 @@ func _match() -> void:
 		return
 	m = main()
 	var tm := m.team_match
-	var rules := tm.rules as CardRules
-	check(rules != null, "card mode runs CardRules")
+	var rules := tm.card_rules
+	check(rules != null and tm.rules == null, "card mode runs CardRules on the deathmatch (no rounds)")
 	tm.bots_passive = true
 	for b in tm.bots():
 		b.passive = true
 	var me := m.player
 	me.health = 1.0e9
-	var up := await _until(func() -> bool: return rules.phase == "build" and rules.picking(), 3.0)
-	check(up, "round 1 opens with the card pick")
+	var up := await _until(func() -> bool: return rules.picking(), 3.0)
+	check(up, "the match opens with the card pick")
 	check(rules.my_offer.size() == Augments.OFFER, "a hand of %d" % Augments.OFFER)
 	check(m.mouse_free() and not me.input_enabled, "the cursor is out and the player waits while picking")
 	var bots_ok := true
 	for b in tm.bots():
-		bots_ok = bots_ok and rules.cards_of(b.id).size() == 1 and (b.weapon.build.get("cards", []) as Array).size() == 1
+		bots_ok = bots_ok and rules.cards_of(b.id).size() >= 1 and (b.weapon.build.get("cards", []) as Array).size() >= 1
 	check(bots_ok, "every bot picked a card and carries it")
 	# Reroll.
 	var first := rules.my_offer.duplicate()
+	var clock := rules.pick_left
 	rules._ask_reroll()
 	await _until(func() -> bool: return rules.my_offer != first, 1.0)
 	check(rules.my_offer != first and rules.my_rerolls == CardRules.REROLLS - 1, "a reroll deals a new hand (%d left)" % rules.my_rerolls)
+	check(rules.pick_left <= clock, "and the clock keeps running")
 	var pick := str(rules.my_offer[0])
 	rules._ask_pick(pick)
 	await _until(func() -> bool: return pick in rules.my_cards(), 1.0)
+	await _wait(0.1)
 	check(rules.my_cards() == [pick], "the pick is ours: %s" % Augments.card(pick).name)
 	check((me.weapon.build.get("cards", []) as Array) == [pick], "and on the gun")
 	check(not rules.picking() and me.input_enabled, "the picker closes and play resumes")
 	check(rules.strip.get_child_count() >= 1, "the card shows on the HUD strip")
-	# Buying keeps the cards.
-	var cheap := ""
+	# A new gun (as from the bench) keeps the cards.
+	var other := ""
 	for id in Arsenal.FRAMES:
-		if id != "revolver" and Arsenal.price_of(id) >= 200 and Arsenal.price_of(id) <= 700:
-			cheap = id
+		if id != me.weapon.build.frame:
+			other = id
 			break
-	rules.request_buy({"frame": cheap, "parts": {}, "tune": {}}, "便宜")
-	check(me.weapon.build.frame == cheap and (me.weapon.build.get("cards", []) as Array) == [pick], "a new gun from the bench keeps the cards")
-	# Fight: kill an enemy, take its card.
-	rules.phase_left = 0.05
-	await _until(func() -> bool: return rules.phase == "fight", 2.0)
+	me.equip({"frame": other, "parts": {}, "tune": {}}, "新槍")
+	await _wait(0.1)
+	check(me.weapon.build.frame == other and (me.weapon.build.get("cards", []) as Array) == [pick], "a new gun keeps the cards")
+	# Kill an enemy: take its card, it gets a new hand (a bot picks at once).
 	var enemies := []
 	for b in tm.bots():
 		if b.team != me.team:
@@ -190,74 +194,98 @@ func _match() -> void:
 	var victim: Bot = enemies[0]
 	var their := rules.cards_of(victim.id).duplicate()
 	var feed_before := m.hud.feed.get_child_count()
+	var score_before := int(tm.scores[me.team])
 	_kill(tm, victim.id)
 	await _until(func() -> bool: return not victim.alive, 1.0)
 	await _wait(0.2)
-	var stole: bool = str(their[0]) != pick
+	check(int(tm.scores[me.team]) > score_before, "the kill scores like 改版死鬥 (%d -> %d)" % [score_before, tm.scores[me.team]])
+	var stole := false
+	for c in their:
+		if c in rules.my_cards() and str(c) != pick:
+			stole = true
+	check(stole or their == [pick], "the kill took a card from %s (%s -> ours %s)" % [victim.display_name, str(their), str(rules.my_cards())])
 	if stole:
-		check(their[0] in rules.my_cards() and rules.cards_of(victim.id).is_empty(), "the kill took %s from %s" % [Augments.card(their[0]).name, victim.display_name])
 		check(m.hud.feed.get_child_count() >= feed_before + 2, "the kill feed shows the kill and the steal")
-		check(their[0] in (me.weapon.build.get("cards", []) as Array), "the stolen card is on our gun at once")
-	else:
-		check(rules.cards_of(victim.id) == their, "nothing to take when we hold the same card")
-	for b in enemies.slice(1):
-		_kill(tm, b.id)
-	var next := await _until(func() -> bool: return rules.round_no == 2 and rules.phase == "build", RoundRules.END_PAUSE + 4.0)
-	check(next, "round 2 begins")
-	check(rules.offers.has(enemies[0].id) == false, "bots picked straight away")
-	var behind_hand := true
-	for b in enemies:
-		behind_hand = behind_hand and rules.cards_of(b.id).size() >= 1
-	check(behind_hand, "the losers still pick (they had a hand of %d)" % Augments.OFFER_BEHIND)
-	await _until(func() -> bool: return rules.picking(), 2.0)
-	var n := rules.my_cards().size()
-	# Let the clock run out: a card is dealt at random.
-	rules.phase_left = 0.05
-	var dealt := await _until(func() -> bool: return rules.my_cards().size() == n + 1, 2.0)
-	check(dealt and not rules.picking(), "no pick in time: one is dealt at random")
+	check(rules.cards_of(victim.id).size() >= their.size(), "the victim got a new card for dying (%d -> %d)" % [their.size(), rules.cards_of(victim.id).size()])
+	var back := await _until(func() -> bool: return victim.alive, TeamMatch.RESPAWN + 2.0)
+	check(back, "the bot respawns (a deathmatch)")
 	await _rules(tm, rules, enemies)
-	# Cards stay through a death.
-	var keep := rules.my_cards().duplicate()
+	# Our death: a new hand while we wait; it holds the respawn; spectate meanwhile.
+	await _until(func() -> bool: return enemies[0].alive and enemies[1].alive, TeamMatch.RESPAWN + 2.0)
+	var held := rules.my_cards().size()
 	me.health = 1.0
 	me._apply_damage(50.0, {"attacker": enemies[0], "attacker_id": enemies[0].id, "attacker_name": "x", "team": enemies[0].team, "damage": 50.0}, false)
-	await _wait(0.3)
-	var lost := keep.size() - rules.my_cards().size()
-	check(lost <= 1, "a death loses at most the one card taken (%d)" % lost)
+	var dealt := await _until(func() -> bool: return rules.picking(), 2.0)
+	check(dealt or held >= Augments.MAX_CARDS, "dying deals us a hand to pick while we wait")
+	await _wait(TeamMatch.RESPAWN + 0.2)
+	m._respawn()
+	await _wait(0.1)
+	check(not me.alive, "no respawn while the pick is open")
+	var spect := await _until(func() -> bool: return m.death.visible, 2.0)
+	check(spect, "the death screen is up")
+	m._spectate()
+	await _wait(0.2)
+	check(m.spectator.active and m.spectator.camera.current and not m.death.visible, "F on the death screen: watching %s" % str(m.spectator.target.display_name if m.spectator.target != null else "?"))
+	var n := rules.my_cards().size()
+	var timed := await _until(func() -> bool: return not rules.picking(), CardRules.DEATH_PICK + 1.0)
+	check(timed and rules.my_cards().size() == n + 1, "no pick in time: one at random (%d -> %d)" % [n, rules.my_cards().size()])
+	var alive := await _until(func() -> bool: return me.alive, TeamMatch.AUTO_RESPAWN)
+	check(alive, "then the respawn comes by itself")
+	await _wait(0.1)
+	check(not m.spectator.active and me.camera.current, "back in our own eyes")
 	m.net.leave()
 
 
-## The 規則卡 (C11.1), driven on the host directly.
+## The 規則卡 (C11.1, reworked for the deathmatch in C15), driven on the host directly.
 func _rules(tm: TeamMatch, rules: CardRules, enemies: Array) -> void:
 	var me := tm.my_id
+	(rules.cards[me] as Array).clear()
+	(rules.cards[me] as Array).append_array(["bounce_rounds"])
 	var n := rules.my_cards().size()
 	rules.offers[me] = ["gambler"]
 	rules._host_pick(me, "gambler")
 	await process_frame
 	check(rules.my_cards().size() == n + 2 and not "gambler" in rules.my_cards(), "賭桌 turns into two random cards")
-	(rules.cards[me] as Array).erase("loan_shark")
-	var cash := rules.my_money()
+	n = rules.my_cards().size()
 	rules.offers[me] = ["loan_shark"]
 	rules._host_pick(me, "loan_shark")
 	await process_frame
-	check(rules.my_money() == mini(cash + CardRules.LOAN, RoundRules.MAX_MONEY), "高利貸 pays out at once ($%d -> $%d, cards %s)" % [cash, rules.my_money(), str(rules.my_cards())])
-	# 慣竊: two cards from one kill.
+	check(rules.my_cards().size() == n + 1 + CardRules.LOAN_CARDS, "高利貸 gives %d cards at once (%s)" % [CardRules.LOAN_CARDS, str(rules.my_cards())])
 	var a: Bot = enemies[0]
 	var b: Bot = enemies[1]
-	(rules.cards[me] as Array).append("thief")
+	# 高利貸 on a victim: its death pays a card back.
+	rules.cards[a.id] = ["loan_shark", "frost", "needle"]
+	rules._sync.rpc(rules.cards, "", "", "")
+	rules.on_death(a.id, {})
+	check(rules.cards_of(a.id).size() >= 2 and "loan_shark" in rules.cards_of(a.id) and rules.cards_of(a.id).size() <= 3,
+		"a death with 高利貸 costs a card (then a new pick): %s" % str(rules.cards_of(a.id)))
+	# 慣竊: two cards from one kill.
+	rules.cards[me] = ["thief"]
 	var loot := []
 	for id in Augments.CARDS:
-		if not id in rules.my_cards() and Augments.kind_of(id) == "gun" and loot.size() < 2:
+		if Augments.kind_of(id) == "gun" and loot.size() < 2:
 			loot.append(id)
 	rules.cards[a.id] = loot.duplicate()
+	rules.cards[b.id] = []
 	rules._sync.rpc(rules.cards, "", "", "")
-	var before := rules.my_cards().size()
+	await _until(func() -> bool: return a.alive, TeamMatch.RESPAWN + 2.0)
 	_kill(tm, a.id)
-	await _until(func() -> bool: return rules.my_cards().size() == before + 2, 1.5)
-	check(rules.my_cards().size() == before + 2 and rules.cards_of(a.id).is_empty(), "慣竊 takes two cards with one kill (%d -> %d, victim %s, alive %s)" % [before, rules.my_cards().size(), str(rules.cards_of(a.id)), str(a.alive)])
+	await _until(func() -> bool: return rules.my_cards().size() == 3, 1.5)
+	var took := 0
+	for c in loot:
+		if c in rules.my_cards():
+			took += 1
+	check(took == 2, "慣竊 takes two cards with one kill (%s)" % str(rules.my_cards()))
 	# 保險箱 + 怨靈: nothing taken, and we lose one.
+	await _until(func() -> bool: return b.alive, TeamMatch.RESPAWN + 2.0)
 	rules.cards[b.id] = ["insured", "grudge", "frost"]
 	rules._sync.rpc(rules.cards, "", "", "")
-	before = rules.my_cards().size()
+	var before := rules.my_cards().size()
 	_kill(tm, b.id)
 	await _until(func() -> bool: return rules.my_cards().size() != before, 1.5)
-	check(rules.my_cards().size() == before - 1 and rules.cards_of(b.id).size() == 3, "保險箱 keeps the victim's cards, 怨靈 burns one of ours")
+	check(rules.my_cards().size() == before - 1 and "insured" in rules.cards_of(b.id) and "frost" in rules.cards_of(b.id), "保險箱 keeps the victim's cards, 怨靈 burns one of ours")
+	# 賞金獵人: a point more a kill.
+	check(rules.kill_bonus(me) == 0, "no bounty without the card")
+	(rules.cards[me] as Array).append("bounty_hunter")
+	check(rules.kill_bonus(me) == CardRules.BOUNTY, "賞金獵人: +%d a kill" % CardRules.BOUNTY)
+	(rules.cards[me] as Array).erase("bounty_hunter")

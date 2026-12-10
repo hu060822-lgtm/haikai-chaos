@@ -317,6 +317,14 @@ func damage_from(dir_world: Vector3) -> void:
 	_cross.damage(atan2(local.x, -local.z))
 
 
+## 觀戰 (C15): our own crosshair, health, movement and gun readouts go while we watch
+## someone else (the Spectator's bar says theirs).
+func set_spectating(on: bool) -> void:
+	for c in [_cross, _hp, _hp_bar, _move, _dash, _wall, _ammo, _reserve, _gun, _mode, _badge, _belt]:
+		if c is CanvasItem:
+			(c as CanvasItem).self_modulate.a = 0.0 if on else 1.0
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return

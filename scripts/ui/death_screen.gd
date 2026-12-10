@@ -9,6 +9,8 @@ extends Control
 
 signal respawn_requested()
 signal copy_requested(build: Dictionary, gun_name: String)
+## C15: watch the living (Spectator), F.
+signal spectate_requested()
 
 const AGAIN := "重生  [Space / Enter]"
 
@@ -23,10 +25,13 @@ var _stats: Label
 var _exchange: Label
 var _copy: Button
 var _again: Button
+var _watch: Button
 var _copied := false
 var _clip := {}
 var _replay: SubViewport
 var _view_note: Label
+## 超規卡: what this death cost in cards (it can arrive before the screen opens).
+var _card_note := ""
 
 
 func _init() -> void:
@@ -118,6 +123,10 @@ func _ready() -> void:
 	var again := _again
 	again.pressed.connect(func() -> void: respawn_requested.emit())
 	again.custom_minimum_size = Vector2(300, 48)
+	_watch = FpUi.button("觀戰  [F]", 22)
+	_watch.pressed.connect(func() -> void: spectate_requested.emit())
+	_watch.custom_minimum_size = Vector2(220, 48)
+	buttons.add_child(_watch)
 	buttons.add_child(again)
 
 
@@ -136,6 +145,8 @@ func show_death(info: Dictionary, dealt: float, taken: float, clip := {}) -> voi
 		tags.append("穿牆")
 	tags.append_array(info.get("moves", []))
 	_sub.text = "距離 %.1f m　%s" % [float(info.get("distance", 0.0)), "　".join(tags)]
+	if _card_note != "":
+		_sub.text += "　｜　" + _card_note
 	var build: Dictionary = info.get("build", {})
 	_gun_name.set_text(info.get("gun_name", "?"))
 	if _vp != null:
@@ -171,6 +182,23 @@ func set_wait(seconds: float, auto := 0.0) -> void:
 		_again.text = "%.0f 秒後可重生" % ceilf(seconds)
 	else:
 		_again.text = "重生 [Space]（%.0f 秒後自動）" % ceilf(maxf(auto, 0.0))
+
+
+## 超規卡: a line about the cards this death cost (kept for the screen if it isn't up yet).
+## Is there anyone to watch? (A team match with someone alive.)
+func set_can_watch(on: bool) -> void:
+	_watch.visible = on
+
+
+## A new death: the last one's card lines go.
+func clear_card_note() -> void:
+	_card_note = ""
+
+
+func set_card_note(text: String) -> void:
+	_card_note = text if _card_note == "" else _card_note + "　" + text
+	if visible:
+		_sub.text += "　｜　" + text
 
 
 func hide_death() -> void:
@@ -249,6 +277,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_gun()
 		else:
 			_show_replay()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ability") and _watch.visible:
+		spectate_requested.emit()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("jump") or event.is_action_pressed("respawn"):
 		respawn_requested.emit()

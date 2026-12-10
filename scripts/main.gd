@@ -33,6 +33,12 @@ var results: Control
 var front_end: FrontEnd
 var scoreboard: Scoreboard
 var killcam: KillCam
+## C15: watching the living while dead in a team match.
+var spectator: Spectator
+## The last death screen's arguments, to show it again from the spectator (F).
+var _last_death: Array = []
+## One-life modes: the death screen gives way to the spectator after this long.
+const SPECTATE_AFTER := 6.0
 var _menu_cam: Camera3D
 var _menu_t := 0.0
 var _tab_down := -1.0
@@ -164,6 +170,14 @@ func _ready() -> void:
 		add_child(team_match)
 		hud.team_match = team_match
 		scoreboard.team_match = team_match
+		spectator = Spectator.new()
+		spectator.main = self
+		add_child(spectator)
+		_ui.add_child(spectator.bar())
+		_ui.move_child(spectator.bar(), death.get_index())
+		spectator.back_requested.connect(_unspectate)
+		spectator.respawn_requested.connect(_respawn)
+		death.spectate_requested.connect(_spectate)
 		if team_match.rules != null:
 			var rules := team_match.rules
 			bench.budget_text = func(from: Dictionary, to: Dictionary) -> String: return rules.budget_line(from, to)
@@ -376,7 +390,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func mouse_free() -> bool:
 	return _title.visible or lobby.visible or settings_menu.visible or bench.visible or death.visible \
 		or results != null or not player.alive \
-		or (team_match != null and team_match.rules is CardRules and team_match.rules.picking())
+		or (team_match != null and team_match.card_rules != null and team_match.card_rules.picking())
 
 
 ## Back to playing (a respawn, a match or round starting): unless a menu is open, in which
@@ -394,9 +408,6 @@ func _try_bench() -> void:
 		if not team_match.rules.can_buy():
 			hud.show_hint("預算戰：只有每回合開頭的備戰時間能改槍")
 			return
-		if team_match.rules is CardRules and team_match.rules.picking():
-			hud.show_hint("先選一張超規卡")
-			return
 		bench.kit = player.kit_id
 		bench.melee = player.melee.id
 		bench.kit_locked = false
@@ -405,6 +416,9 @@ func _try_bench() -> void:
 		player.input_enabled = false
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_viewport().set_input_as_handled()
+		return
+	if team_match != null and team_match.card_rules != null and team_match.card_rules.picking():
+		hud.show_hint("先選一張超規卡")
 		return
 	if not player.can_mod():
 		hud.show_hint("戰鬥中不能改槍：%.1f 秒沒有交火，或回到重生區" % player.combat_left)
@@ -535,17 +549,54 @@ func _on_player_died(info: Dictionary) -> void:
 	var dealt: float = player.damage_dealt.get(killer, 0.0)
 	var taken: float = player.damage_taken.get(killer, 0.0)
 	var clip := killcam.clip(player, info.get("attacker"), info.get("build", {}))
+	_last_death = [info, dealt, taken, clip]
+	death.clear_card_note()
 	get_tree().create_timer(0.6).timeout.connect(func() -> void:
 		if player.alive:
 			return
-		death.show_death(info, dealt, taken, clip)
+		_show_death()
+		# One life: after the replay, watch the team play the round out.
 		if team_match != null and team_match.rules != null:
-			death.set_note("這回合只有一條命：等下一回合"))
+			var life := hud.deaths
+			get_tree().create_timer(SPECTATE_AFTER).timeout.connect(func() -> void:
+				if not player.alive and hud.deaths == life and death.visible and not spectator.active:
+					_spectate()))
+
+
+func _show_death() -> void:
+	if _last_death.is_empty():
+		return
+	death.show_death(_last_death[0], _last_death[1], _last_death[2], _last_death[3])
+	death.set_can_watch(spectator != null and not spectator.candidates().is_empty())
+	if team_match != null and team_match.rules != null:
+		death.set_note("這回合只有一條命：等下一回合")
+	elif team_match != null:
+		death.set_wait(team_match.respawn_wait(), TeamMatch.AUTO_RESPAWN - team_match._dead_for)
+
+
+## From the death screen to watching the living.
+func _spectate() -> void:
+	if spectator == null or player.alive:
+		return
+	if spectator.start():
+		death.hide_death()
+	else:
+		hud.show_hint("沒有可以觀戰的人")
+
+
+## Back to the death screen (F while watching).
+func _unspectate() -> void:
+	spectator.stop()
+	if not player.alive:
+		_show_death()
 
 
 func _respawn() -> void:
 	if team_match:
 		if team_match.over or team_match.rules != null:
+			return
+		if team_match.card_rules != null and team_match.card_rules.picking():
+			hud.show_hint("先選一張超規卡再重生")
 			return
 		if team_match.respawn_wait() > 0.0:
 			team_match.respawn_local()
