@@ -14,6 +14,8 @@ const CLIMB := 7
 const PLATEAU := 0.45
 const NOISE := 0.18
 
+## Its own dice, so sounds and debris never shift the game's seeded randomness.
+static var _fx_rng := RandomNumberGenerator.new()
 static var _seeds := {}
 
 
@@ -32,11 +34,11 @@ static func step(build: Dictionary, n: int) -> Vector2:
 	var i := maxi(n, 1)
 	# Pitch: full climb, then a plateau (the gun "tops out").
 	var pitch := 1.0 if i <= CLIMB else PLATEAU
-	pitch *= 1.0 + randf_range(-NOISE, NOISE) * 0.5
+	pitch *= 1.0 + _fx_rng.randf_range(-NOISE, NOISE) * 0.5
 	# Yaw: a slight lean first, then a growing sway, the lean side set by the seed.
 	var grow := clampf(float(i - 2) / 6.0, 0.0, 1.0)
 	var yaw := side * 0.25 * (1.0 - grow) + sin(float(i) * rate + phase) * 1.2 * grow
-	yaw += randf_range(-NOISE, NOISE)
+	yaw += _fx_rng.randf_range(-NOISE, NOISE)
 	return Vector2(pitch, yaw)
 
 

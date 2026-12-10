@@ -74,7 +74,7 @@ func _impacts() -> void:
 	check(holes <= ImpactFx.MAX_HOLES, "bullet holes are capped (%d)" % holes)
 	var parts := 0
 	for c in world.get_children():
-		if c is CPUParticles3D:
+		if c is GPUParticles3D:
 			parts += 1
 	check(parts > 0, "impacts throw dust and chips")
 	ImpactFx.hit(world, Vector3.ZERO, Vector3.UP, "heavy", true)

@@ -19,6 +19,7 @@ static var melee := Melee.DEFAULT
 static var look := 3            # Faultprint.LOOKS: 0-2 the print looks, 3 Counterform (official)
 static var aim_assist := true  # C7: a light aim assist (Player._aim_assist)
 static var bot_level := 1       # C9: practice bots' difficulty (BotLevel: 0 簡單, 1 中等, 2 困難)
+static var gfx := 2             # C16: Graphics level (0 低, 1 中, 2 高, 3 極致)
 static var _loaded := false
 
 
@@ -42,6 +43,7 @@ static func load_all() -> void:
 		melee = Melee.valid(str(cfg.get_value("game", "melee", melee)))
 		aim_assist = bool(cfg.get_value("game", "aim_assist", aim_assist))
 		bot_level = clampi(int(cfg.get_value("game", "bot_level", bot_level)), 0, 2)
+		gfx = clampi(int(cfg.get_value("video", "gfx", gfx)), 0, 3)
 	CameraFx.load_settings()
 	apply_display()
 
@@ -63,6 +65,7 @@ static func save() -> void:
 	cfg.set_value("game", "melee", melee)
 	cfg.set_value("game", "aim_assist", aim_assist)
 	cfg.set_value("game", "bot_level", bot_level)
+	cfg.set_value("video", "gfx", gfx)
 	cfg.save(FILE)
 
 

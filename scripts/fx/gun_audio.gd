@@ -38,6 +38,8 @@ const RECIPES := {
 		"mech": [0.022, 0.32, 2600.0], "tail": [0.12, 0.05], "len": 0.22},
 }
 
+## Its own dice, so sounds and debris never shift the game's seeded randomness.
+static var _fx_rng := RandomNumberGenerator.new()
 static var _cache := {}
 static var _buses := false
 
@@ -265,11 +267,12 @@ static func warm() -> void:
 	for k in RECIPES:
 		for v in VARIANTS:
 			shot_stream(k, v, false)
-		shot_stream(k, 0, true)
+			shot_stream(k, v, true)
 	for id in ["hit", "head", "kill", "hurt"]:
 		confirm_stream(id)
-	casing_stream(0)
-	whiz_stream(0)
+	for v in 3:
+		casing_stream(v)
+		whiz_stream(v)
 	for id in ["mag_out", "mag_in", "rack"]:
 		handling_stream(id)
 
@@ -301,13 +304,13 @@ static func shot(at: Node3D, klass: String, quiet := false) -> void:
 	var dist := cam.global_position.distance_to(at.global_position) if cam != null else 0.0
 	var far := dist >= FAR and k != "quiet"
 	var p := AudioStreamPlayer3D.new()
-	p.stream = shot_stream(k, randi() % VARIANTS, far)
+	p.stream = shot_stream(k, _fx_rng.randi() % VARIANTS, far)
 	p.volume_db = -3.0 if not quiet else -10.0
 	p.unit_size = 14.0 if not far else 30.0
 	p.max_distance = 180.0 if not quiet else 45.0
 	p.attenuation_filter_cutoff_hz = 9000.0 if not far else 2500.0
 	p.attenuation_filter_db = -12.0
-	p.pitch_scale = randf_range(0.97, 1.03)
+	p.pitch_scale = _fx_rng.randf_range(0.97, 1.03)
 	var room := indoors(at.get_world_3d(), at.global_position)
 	p.bus = ROOM if room and AudioServer.get_bus_index(ROOM) >= 0 else "SFX"
 	var root: Node = at.get_tree().current_scene
@@ -334,13 +337,13 @@ static func casing(at: Node3D, delay := 0.38) -> void:
 		if tree.current_scene == null:
 			return
 		var p := AudioStreamPlayer3D.new()
-		p.stream = casing_stream(randi() % 3)
+		p.stream = casing_stream(_fx_rng.randi() % 3)
 		p.volume_db = -20.0
 		p.max_distance = 14.0
-		p.pitch_scale = randf_range(0.92, 1.1)
+		p.pitch_scale = _fx_rng.randf_range(0.92, 1.1)
 		p.bus = "SFX"
 		tree.current_scene.add_child(p)
-		p.global_position = pos + Vector3(randf_range(0.3, 0.7), 0.0, randf_range(-0.3, 0.3))
+		p.global_position = pos + Vector3(_fx_rng.randf_range(0.3, 0.7), 0.0, _fx_rng.randf_range(-0.3, 0.3))
 		p.play()
 		p.finished.connect(p.queue_free))
 
@@ -367,10 +370,10 @@ static func near_miss(world: Node, from: Vector3, to: Vector3) -> void:
 	if d > WHIZ_RADIUS:
 		return
 	var p := AudioStreamPlayer3D.new()
-	p.stream = whiz_stream(randi() % 3)
+	p.stream = whiz_stream(_fx_rng.randi() % 3)
 	p.volume_db = lerpf(-2.0, -14.0, d / WHIZ_RADIUS)
 	p.max_distance = 20.0
-	p.pitch_scale = randf_range(0.9, 1.15)
+	p.pitch_scale = _fx_rng.randf_range(0.9, 1.15)
 	p.bus = "SFX"
 	var root: Node = world.get_tree().current_scene
 	(root if root != null else world).add_child(p)
@@ -386,7 +389,7 @@ static func handle(tree: SceneTree, id: String) -> void:
 	var p := AudioStreamPlayer.new()
 	p.stream = handling_stream(id)
 	p.volume_db = -15.0
-	p.pitch_scale = randf_range(0.95, 1.05)
+	p.pitch_scale = _fx_rng.randf_range(0.95, 1.05)
 	p.bus = "SFX"
 	tree.current_scene.add_child(p)
 	p.play()

@@ -8,14 +8,16 @@ class_name ImpactFx
 ##            oldest go first past MAX_HOLES), so a fight leaves its marks on the map
 ##   body     a burst of the hit colour off a player, no hole
 ##
-## CPUParticles3D, so it draws the same on every renderer. Local only (each machine
-## draws the impacts it sees).
+## GPUParticles3D (they never touch the game's seeded random numbers). Local only (each
+## machine draws the impacts it sees).
 
 const MAX_HOLES := 90
 const HOLE_LIFE := 30.0
 const DUST := Color(0.72, 0.69, 0.64)
 const SPARK := Color(1.0, 0.78, 0.4)
 
+## Its own dice, so sounds and debris never shift the game's seeded randomness.
+static var _fx_rng := RandomNumberGenerator.new()
 static var _holes: Array = []
 static var _mats := {}
 
@@ -37,36 +39,45 @@ static func _mat(key: String, color: Color, unshaded := true, billboard := true)
 
 
 static func _burst(world: Node, pos: Vector3, normal: Vector3, amount: int, life: float, speed: Vector2,
-		gravity: float, size: Vector2, color: Color, mat: Material, spread := 55.0) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
+		gravity: float, size: Vector2, color: Color, mat: Material, spread := 55.0) -> GPUParticles3D:
+	# GPU particles: their randomness is the GPU's, so a burst never shifts the game's
+	# seeded dice (CPUParticles3D draws from the global random numbers).
+	var p := GPUParticles3D.new()
 	p.one_shot = true
 	p.emitting = false
 	p.amount = amount
 	p.lifetime = life
 	p.explosiveness = 1.0
 	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * 0.1
 	q.material = mat
-	p.mesh = q
-	p.direction = Vector3(0, 0, 1)
-	p.spread = spread
-	p.initial_velocity_min = speed.x
-	p.initial_velocity_max = speed.y
-	p.gravity = Vector3(0, -gravity, 0)
-	p.damping_min = 2.0
-	p.damping_max = 5.0
-	p.scale_amount_min = size.x
-	p.scale_amount_max = size.y
+	p.draw_pass_1 = q
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 0, 1)
+	pm.spread = spread
+	pm.initial_velocity_min = speed.x
+	pm.initial_velocity_max = speed.y
+	pm.gravity = Vector3(0, -gravity, 0)
+	pm.damping_min = 2.0
+	pm.damping_max = 5.0
+	pm.scale_min = size.x
+	pm.scale_max = size.y
 	var grad := Gradient.new()
 	grad.set_color(0, color)
 	grad.set_color(1, Color(color, 0.0))
-	p.color_ramp = grad
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
 	var curve := Curve.new()
 	curve.add_point(Vector2(0, 0.6))
 	curve.add_point(Vector2(0.3, 1.0))
-	curve.add_point(Vector2(1, 1.3))
-	p.scale_amount_curve = curve
+	curve.add_point(Vector2(1, 1.0))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.scale_curve = ct
+	p.process_material = pm
 	world.add_child(p)
 	# -Z into the surface, so +Z (the emission) points out along the normal.
 	var up := Vector3.UP if absf(normal.y) < 0.95 else Vector3.RIGHT
@@ -92,10 +103,10 @@ static func hit(world: Node, pos: Vector3, normal: Vector3, klass: String, on_bo
 		Color(DUST, 0.55), _mat("dust", Color.WHITE, false), 40.0)
 	_burst(world, pos, normal, 8 if big else 5, 0.6, Vector2(2.5, 6.0), 14.0, Vector2(0.12, 0.3),
 		Color(0.25, 0.24, 0.22, 1.0), _mat("chip", Color.WHITE, false), 60.0)
-	if klass == "heavy" or randf() < 0.35:
+	if klass == "heavy" or _fx_rng.randf() < 0.35:
 		var s := _burst(world, pos, normal, 7, 0.22, Vector2(5.0, 11.0), 9.0, Vector2(0.08, 0.16),
 			SPARK, _mat("spark", Color.WHITE), 65.0)
-		s.mesh.size = Vector2(0.06, 0.06)
+		(s.draw_pass_1 as QuadMesh).size = Vector2(0.06, 0.06)
 	hole(world, pos, normal, 0.035 if not big else 0.05)
 
 
@@ -109,8 +120,8 @@ static func hole(world: Node, pos: Vector3, normal: Vector3, radius: float) -> v
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(m)
 	var up := Vector3.UP if absf(normal.y) < 0.95 else Vector3.RIGHT
-	m.look_at_from_position(pos + normal * (0.006 + randf() * 0.004), pos - normal, up)
-	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
+	m.look_at_from_position(pos + normal * (0.006 + _fx_rng.randf() * 0.004), pos - normal, up)
+	m.rotate_object_local(Vector3.FORWARD, _fx_rng.randf() * TAU)
 	_holes.append(m)
 	while _holes.size() > MAX_HOLES:
 		var old = _holes.pop_front()

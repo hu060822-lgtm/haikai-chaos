@@ -79,6 +79,8 @@ func _ready() -> void:
 	else:
 		map = FoldedWorks.new()
 	add_child(map)
+	# C16: the quality level over the map's light (before the player copies it for the gun).
+	Graphics.apply(map)
 	add_child(MapGuard.new(map))
 	# C12: doors, blast gates, lifts and breakable cover, laid out on the map's plan.
 	dynamics = MapDynamics.for_map(map)
@@ -510,7 +512,7 @@ func _on_player_damaged(info: Dictionary) -> void:
 		hud.show_hint("遭到攻擊：工作台關上了（改好的部分已經裝上）", 3.0)
 	if info.get("attacker") != player:
 		hud.damage_from(-(info.dir as Vector3))
-		GunAudio.confirm(get_tree(), "hurt", -5.0, randf_range(0.9, 1.1))
+		GunAudio.confirm(get_tree(), "hurt", -5.0, GunAudio._fx_rng.randf_range(0.9, 1.1))
 
 
 func _tags(info: Dictionary) -> Array:
