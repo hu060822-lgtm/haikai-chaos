@@ -89,6 +89,14 @@ func burst(strength := 1.0) -> void:
 	_zoom.kick(55.0 * strength)
 
 
+## A shot of ours (C16): a short punch up and a twitch of roll that spring back on their
+## own (the aim's recoil is separate: Player's _recoil_pitch, which you pull down).
+func fire(strength: float) -> void:
+	_pitch.kick(0.035 * strength)
+	_roll.kick(randf_range(-0.09, 0.09) * strength)
+	_zoom.kick(-2.5 * strength)
+
+
 ## A hit landed (C7): a tiny punch in, bigger for a head.
 func hit_punch(head: bool) -> void:
 	_zoom.kick(-14.0 if head else -7.0)

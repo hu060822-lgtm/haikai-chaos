@@ -166,6 +166,25 @@ func _general() -> Control:
 			Settings.save()
 			for j in bot_buttons.size():
 				bot_buttons[j].set_pressed_no_signal(j == i))
+	box.add_child(FpUi.label("畫質（高以上有即時全域光照；顯示卡吃力就調低）", 16))
+	var gfx_row := HBoxContainer.new()
+	box.add_child(gfx_row)
+	var gfx_buttons: Array[Button] = []
+	for i in Graphics.LEVELS.size():
+		var gb := FpUi.button(Graphics.LEVELS[i], 16)
+		gb.toggle_mode = true
+		gb.button_pressed = Settings.gfx == i
+		gb.tooltip_text = Graphics.INFO[i]
+		gfx_buttons.append(gb)
+		gfx_row.add_child(gb)
+		gb.pressed.connect(func() -> void:
+			Settings.gfx = i
+			Settings.save()
+			var main := get_tree().current_scene
+			if main is Main and (main as Main).map != null:
+				Graphics.apply((main as Main).map)
+			for j in gfx_buttons.size():
+				gfx_buttons[j].set_pressed_no_signal(j == i))
 	box.add_child(FpUi.label("鏡頭效果（速度 FOV、傾斜、落地晃動、速度線）", 16))
 	var fx_row := HBoxContainer.new()
 	box.add_child(fx_row)

@@ -27,6 +27,7 @@ run --path . --script res://tests/bot_level_test.gd
 run --path . --script res://tests/testament_test.gd
 run --path . --script res://tests/cards_test.gd -- 24703
 run --path . --script res://tests/spectator_test.gd -- 24705
+run --path . --script res://tests/feel_test.gd
 run --path . --script res://tests/throwables_test.gd
 run --path . --script res://tests/dynamics_test.gd
 run --path . --script res://tests/melee_test.gd
@@ -35,7 +36,7 @@ run --path . --script res://tests/bomb_test.gd -- 24697 --map=testament
 run --path . --script res://tests/rounds_test.gd -- 24698 --map=testament
 run --path . --script res://tests/net_test.gd -- solo 24699 --map=testament
 "$(dirname "$0")/net_test.sh" "$GODOT" 24701 direct --map=testament || status=1
-xvfb-run -a "$GODOT" --path . --script res://tests/mouse_test.gd 2>&1 | grep -E "^  (ok|FAIL)|TESTS"
+xvfb-run -a "$GODOT" --rendering-method gl_compatibility --path . --script res://tests/mouse_test.gd 2>&1 | grep -E "^  (ok|FAIL)|TESTS"
 [ "${PIPESTATUS[0]}" -eq 0 ] || status=1
 for hz in 60 120 240; do
 	run --fixed-fps $hz --path . --script res://tests/movement_feel_test.gd -- $hz
